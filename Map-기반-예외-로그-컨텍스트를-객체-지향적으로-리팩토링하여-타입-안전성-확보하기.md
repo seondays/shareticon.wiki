@@ -51,60 +51,40 @@ public class VoucherNotFoundException extends BusinessException {
 ### 1️⃣ 입력 방식의 변화
 - 개발자가 `Map`을 직접 조립하던 방식에서, 타입이 정의된 필드를 채우는 방식으로 변경
 
-### 2️⃣ `Map`을 만드는 출력 역할의 분리
+### 2️⃣ 출력 방식의 변화
 - 필드를 `Map`으로 변환하는 동작이 정의된 공통 인터페이스를 구현하여, 자신의 필드 데이터를 Map으로 변환하는 책임을 스스로 수행하도록 함
-- 로그 시스템은 구체적인 예외 클래스의 내부 구현사항을 알 필요가 없음
-- 단순히 `getLogContext()`를 통해 완성된 Map을 받아 사용하면 됨
 
 ## 4. 코드 구현
 ### 1️⃣ 로그 컨텍스트 인터페이스 정의
+이제 모든 비즈니스 예외들은 `Loggable` 인터페이스를 구현해야 한다. 실제 코드에서는 예외 클래스의 공통된 부모인 `BusinessException`가 구현하도록 설계했다.
 ```
-// 로그에 남길 컨텍스트 정보를 Map으로 반환하는 책임만 부여
-public interface ExceptionLogContextProvider {
-    Map<String, Object> getLogContext();
+public interface Loggable {
+    Map<String, Object> getContext();
 }
 ```
 
 ### 2️⃣ 예외 클래스 리팩토링
-#### AS-IS : Map 의존 방식
+이제 클래스는 생성자 주입을 통해 필요한 값을 받아 관리하고 `getContext()` 동작을 통해 이것을 필요한 구조로 변환한다.
 ```
-throw new CustomException(ErrorCode.NOT_FOUND, Map.of("couponId", id));
-```
+public class UserNotFoundException extends BusinessException {
 
-#### TO-BE : 생성자로 필드 주입 방식
-```
-@Getter
-public class CouponNotFoundException extends BusinessException implements ExceptionLogContextProvider {
-    private final Long couponId;
     private final Long userId;
 
-    public CouponNotFoundException(Long couponId, Long userId) {
-        super(ErrorCode.COUPON_NOT_FOUND);
-        this.couponId = couponId;
+    public UserNotFoundException(Long userId) {
+        super("해당 유저를 찾을 수 없습니다", HttpStatus.NOT_FOUND);
         this.userId = userId;
     }
 
     @Override
-    public Map<String, Object> getLogContext() {
-        Map<String, Object> context = new HashMap<>();
-        context.put("couponId", couponId);
-        context.put("userId", userId);
-        return context;
+    public Map<String, Object> getContext() {
+        return Map.of(
+                "class", this.getClass().getSimpleName(),
+                "userId", userId
+        );
     }
 }
 ```
 
-### 3️⃣ 예외 핸들러
-예외 핸들러는 더 이상 구체적인 예외 타입이나 내부 필드를 알 필요가 없고, 인터페이스를 통해 필요한 부분에서 일관된 방식으로 로그 컨텍스트를 사용할 수 있다.
-```
-@ExceptionHandler(BusinessException.class)
-public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException e) {
-    Map<String, Object> context = e.getLogContext();
-    log.error("Exception: {}, Context: {}", e.getMessage(), context, e);
-    
-    return ResponseEntity.status(e.getStatus()).body(new ErrorResponse(e));
-}
-```
 ## 5. 개선 결과
 - 컴파일 타임 안전성 확보
     - 예외에 필요한 데이터를 필드로 명시하고 생성자로 주입하도록 변경
@@ -113,4 +93,5 @@ public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException e
 
 - 로그 컨텍스트 책임 명확화
     - 로그 시스템 연동을 위해 Map 구조는 유지 but `Map`을 직접 조립하는 책임은 외부가 아닌 예외 객체 내부로 이동
+    - 추후 컨텍스트를 담는 자료구조를 변경해야 할 때도, 인터페이스 부분만을 교체하면 되므로 확장성이 좋아짐
     - 예외를 던지는 쪽에서는 어떤 값이 필요한지만 신경 쓰면 되도록 단순화

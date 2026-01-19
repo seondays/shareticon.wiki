@@ -57,7 +57,7 @@ public class VoucherNotFoundException extends BusinessException {
 - 단순히 `getLogContext()`를 통해 완성된 Map을 받아 사용하면 됨
 
 ## 4. 코드 구현
-### 로그 컨텍스트 인터페이스 정의
+### 1️⃣ 로그 컨텍스트 인터페이스 정의
 ```
 // 로그에 남길 컨텍스트 정보를 Map으로 반환하는 책임만 부여
 public interface ExceptionLogContextProvider {
@@ -65,7 +65,7 @@ public interface ExceptionLogContextProvider {
 }
 ```
 
-### 예외 클래스 리팩토링
+### 2️⃣ 예외 클래스 리팩토링
 #### AS-IS : Map 의존 방식
 ```
 throw new CustomException(ErrorCode.NOT_FOUND, Map.of("couponId", id));
@@ -94,7 +94,7 @@ public class CouponNotFoundException extends BusinessException implements Except
 }
 ```
 
-### 예외 핸들러
+### 3️⃣ 예외 핸들러
 예외 핸들러는 더 이상 구체적인 예외 타입이나 내부 필드를 알 필요가 없고, 인터페이스를 통해 필요한 부분에서 일관된 방식으로 로그 컨텍스트를 사용할 수 있다.
 ```
 @ExceptionHandler(BusinessException.class)

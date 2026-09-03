@@ -28,7 +28,7 @@
 ### 2️⃣ 시스템 레벨 분석
 특정 구간이 아닌 전반적인 지연이므로 코드 레벨이 아닌 시스템 레벨의 문제로 판단하고 범위를 확장했다.
 
-먼저 서버의 메모리 상태를 확인했다. 전체 957MB 중 여유 메모리가 약 122MB(15%)밖에 남아있지 않았고, 백엔드 애플리케이션이 전체 메모리의 절반 가까이를 차지하고 있었다. 여기서 눈에 띄는 점은 Swap 행이다. 159MB가 스왑 영역에 밀려나 있었다.
+먼저 서버의 메모리 상태를 확인했다. 전체 957MB 중 여유 메모리가 약 195MB(20%)밖에 남아있지 않았고, 백엔드 애플리케이션이 전체 메모리의 절반 가까이를 차지하고 있었다. 여기서 눈에 띄는 점은 Swap 행이다. 159MB가 스왑 영역에 밀려나 있었다.
 
 ```
                total        used        free      shared  buff/cache   available
@@ -43,6 +43,8 @@ Swap:           2047         159        1888
 <img width="627" height="384" alt="image" src="https://github.com/user-attachments/assets/ac3b6969-863e-40b3-b8d5-f240f31265ac" />
 
 30시간 대기 후 API를 호출하는 시점에 `vmstat`을 관찰한 결과, `si`(swap in)와 `bi`(block in) 수치가 동시에 급등하는 것을 확인했다. 그리고 `/proc/PID/status`의 요청 전후 스냅샷을 비교한 결과, `VmSwap`은 감소하고 `VmRSS`는 증가했으며 약 23MB의 데이터가 스왑 영역에서 RAM으로 이동한 것을 확인할 수 있었다.
+
+<img width="1262" height="432" alt="image" src="https://github.com/user-attachments/assets/f9a8c707-52af-4b0f-bd86-f35a9faa4540" />
 
 즉, 스왑 영역에 밀려나 있던 JVM 메모리 페이지가 요청 처리 시 다시 RAM으로 적재되면서 디스크 I/O가 발생하고, 이것이 응답 지연의 주요 원인 중 하나로 판단되었다.
 
